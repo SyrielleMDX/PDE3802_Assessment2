@@ -5,14 +5,16 @@ from pathlib import Path
 
 # Parameters
 chessboard_size = (9, 6)
-square_size = 0.025  # in metres
+square_size = 0.022  # in metres
+expected_size = (640, 480)  
 min_images = 10
 high_error = 1.0
 show_pics = True
 
 base_dir = Path(__file__).resolve().parent.parent
 image_dir = Path(__file__).parent / "calibration_images"
-output_file = base_dir / "config" / "camera_params.yaml"
+yaml_file = base_dir / "config" / "camera_params.yaml"
+npz_file = base_dir / "config" / "calib.npz"
 
 # prepare checkerboard points
 objp = np.zeros(
@@ -38,7 +40,10 @@ criteria = (
     0.001
 )
 
-image_paths = sorted(image_dir.glob("calibration_*.jpg"))
+image_paths = (
+    sorted(image_dir.glob("calibration_*.jpg"))
+    + sorted(image_dir.glob("calibration_*.png"))
+)
 
 if not image_paths:
     print("[ERROR] No calibration images found.")
@@ -58,6 +63,9 @@ for image_path in image_paths:
 
     if image_size is None:
         image_size = current_size
+        if image_size != expected_size:
+            print(f"[WARN] Images are {image_size[0]}x{image_size[1]}, "
+                  f"expected {expected_size[0]}x{expected_size[1]}.")
     elif current_size != image_size:
         print(f"[WARN] Skipping image with different dimensions: {image_path.name}")
         continue
@@ -79,14 +87,14 @@ for image_path in image_paths:
         imgpoints.append(corners_refined)
         used_names.append(image_path.name)
 
+        print(f"[INFO] Corners detected: {image_path.name}")
+
         if show_pics:
             cv2.drawChessboardCorners(
                 image, chessboard_size, corners_refined, found
             )
             cv2.imshow("Chessboard", image)
             cv2.waitKey(300)
-
-            print(f"[INFO] Corners detected: {image_path.name}")
 
     else:
         print(f"[WARN] Corners not detected: {image_path.name}")
@@ -95,7 +103,7 @@ cv2.destroyAllWindows()
 
 # calibrate camera
 if len(objpoints) < min_images:
-    print("[ERROR] Not enough valid images. Capture at least 5.")
+    print(f"[ERROR] Only {len(objpoints)} valid images. Capture at least {min_images}.")
     raise SystemExit
 
 print("[INFO] Calibrating camera...")
@@ -126,9 +134,12 @@ for i in range(len(objpoints)):
     flag = "  <-- consider deleting this image" if error > high_error else ""
     print(f"[INFO] {used_names[i]}: {error:.3f} px{flag}")
 
-if rep_error > 0.5:
-    print("\n[WARN] Error above 0.5 px. Delete flagged images or retake sharper, more varied ones.")
-
+if rep_error < 0.5:
+    print("\n[INFO] Error below 0.5 px: good.")
+elif rep_error < 1.0:
+    print("\n[WARN] Error between 0.5 and 1.0 px: acceptable. Delete flagged images or retake for better results.")
+else:
+    print("\n[WARN] Error above 1.0 px: retake sharper, more varied images.")
 
 # Save calibration parameters
 calibration_data = {
@@ -141,12 +152,21 @@ calibration_data = {
     "reprojection_error": float(rep_error)
 }
 
-output_file.parent.mkdir(parents=True, exist_ok=True)
+yaml_file.parent.mkdir(parents=True, exist_ok=True)
 
-with open(output_file, "w", encoding="utf-8") as file:
+with open(yaml_file, "w", encoding="utf-8") as file:
     yaml.safe_dump(calibration_data, file, sort_keys=False)
 
-print(f"[INFO] Calibration saved to {output_file}")
+np.savez(
+    npz_file,
+    K=camera_matrix,
+    dist=dist_coeffs,
+    width=image_size[0],
+    height=image_size[1]
+)
+
+print(f"[INFO] Calibration saved to {yaml_file}")
+print(f"[INFO] Calibration saved to {npz_file}")
 
 # check if lines are straight after undistortion
 if show_pics:
