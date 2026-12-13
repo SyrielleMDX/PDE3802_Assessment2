@@ -47,7 +47,7 @@ if "data" not in st.session_state:
             "Mug": {"id": "Keypoints", "status": "Not seen", "color": "gray", "dist": "0.00 m"},
             "Stapler": {"id": "Keypoints", "status": "Not seen", "color": "gray", "dist": "0.00 m"},
         },
-        "logs": ["System ready..."]
+        "logs": ["System ready."]
     }
 
 def add_log(msg):
@@ -62,7 +62,7 @@ if "action" in query_params:
     
     if action == "start":
         if st.session_state.data["process"] is None:
-            add_log("Starting detection...")
+            add_log("Starting detection.")
             cmd = get_start_command()
             st.session_state.data["process"] = subprocess.Popen(cmd)
             st.session_state.data["camera_status"] = "Camera - Online"
@@ -70,26 +70,26 @@ if "action" in query_params:
             
     elif action == "stop":
         if st.session_state.data["process"] is not None:
-            add_log("Killing background process...")
+            add_log("Killing background process.")
             st.session_state.data["process"].terminate()
             st.session_state.data["process"] = None
             st.session_state.data["camera_status"] = "Camera - Offline"
             st.session_state.data["camera_color"] = "orange"
             
     elif action == "rviz":
-        add_log("Launching RViz...")
+        add_log("Launching RViz.")
         cmd = get_rviz_command()
         subprocess.Popen(cmd)
         st.session_state.data["ros_status"] = "ROS - running"
         st.session_state.data["ros_color"] = "green"
 
     elif action == "calibrate":
-        add_log("Starting calibration...")
+        add_log("Starting calibration.")
         cmd = get_calibrate_command()
         subprocess.Popen(cmd)
 
     elif action == "capture":
-        add_log("Capturing images...")
+        add_log("Capturing images.")
         cmd = get_capture_command()
         subprocess.Popen(cmd)
 
