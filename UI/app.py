@@ -1,6 +1,100 @@
 import streamlit as st
+import subprocess
+import time
+import os
+import sys
 
 st.set_page_config(page_title="Pose Studio", layout="wide")
+
+# ui folder
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+# buttons action
+def get_start_command():
+    # TODO: Replace with actual ROS launch or script command
+    # Example: return ["ros2", "launch", "object_pose_estimation", "main.launch.py"]
+    script_path = os.path.join(BASE_DIR, "..", "arucoTag", "aruco_detect.py")
+    return [sys.executable, script_path]
+
+def get_rviz_command():
+    # TODO: Replace with actual RViz command
+    # Example: return ["rviz2", "-d", os.path.join(BASE_DIR, "..", "rviz", "object_pose.rviz")]
+    return ["echo", "Launching RViz placeholder..."]
+
+def get_calibrate_command():
+    script_path = os.path.join(BASE_DIR, "..", "calibration", "camera_calibration.py")
+    return [sys.executable, script_path]
+
+def get_capture_command():
+    script_path = os.path.join(BASE_DIR, "..", "calibration", "capture_images.py")
+    return [sys.executable, script_path]
+
+if "data" not in st.session_state:
+    st.session_state.data = {
+        "camera_status": "Camera - Offline",
+        "camera_color": "orange",
+        "calib_status": "Calibrated - N/A",
+        "calib_color": "orange",
+        "ros_status": "ROS - not running",
+        "ros_color": "orange",
+        "camera_res": "0x0",
+        "fps": "0 fps",
+        "process": None,
+        "objects": {
+            "Notebook": {"id": "ArUco id 0", "status": "Not seen", "color": "gray", "dist": "0.00 m"},
+            "Storage box": {"id": "ArUco id 1", "status": "Not seen", "color": "gray", "dist": "0.00 m"},
+            "Calculator": {"id": "Keypoints", "status": "Not seen", "color": "gray", "dist": "0.00 m"},
+            "Mug": {"id": "Keypoints", "status": "Not seen", "color": "gray", "dist": "0.00 m"},
+            "Stapler": {"id": "Keypoints", "status": "Not seen", "color": "gray", "dist": "0.00 m"},
+        },
+        "logs": ["System ready..."]
+    }
+
+def add_log(msg):
+    timestamp = time.strftime("%H:%M:%S")
+    st.session_state.data["logs"].append(f"[{timestamp}] {msg}")
+    if len(st.session_state.data["logs"]) > 10:
+        st.session_state.data["logs"].pop(0)
+
+query_params = st.query_params
+if "action" in query_params:
+    action = query_params["action"]
+    
+    if action == "start":
+        if st.session_state.data["process"] is None:
+            add_log("Starting detection...")
+            cmd = get_start_command()
+            st.session_state.data["process"] = subprocess.Popen(cmd)
+            st.session_state.data["camera_status"] = "Camera - Online"
+            st.session_state.data["camera_color"] = "green"
+            
+    elif action == "stop":
+        if st.session_state.data["process"] is not None:
+            add_log("Killing background process...")
+            st.session_state.data["process"].terminate()
+            st.session_state.data["process"] = None
+            st.session_state.data["camera_status"] = "Camera - Offline"
+            st.session_state.data["camera_color"] = "orange"
+            
+    elif action == "rviz":
+        add_log("Launching RViz...")
+        cmd = get_rviz_command()
+        subprocess.Popen(cmd)
+        st.session_state.data["ros_status"] = "ROS - running"
+        st.session_state.data["ros_color"] = "green"
+
+    elif action == "calibrate":
+        add_log("Starting calibration...")
+        cmd = get_calibrate_command()
+        subprocess.Popen(cmd)
+
+    elif action == "capture":
+        add_log("Capturing images...")
+        cmd = get_capture_command()
+        subprocess.Popen(cmd)
+
+    st.query_params.clear()
+    st.rerun()
 
 st.markdown("""
 <style>
@@ -36,12 +130,12 @@ div[data-testid="stStatusWidget"] {display: none;}
 .section-title:first-child { margin-top: 0; }
 
 .video-box { background: #14180B; border-radius: 12px; height: 380px; margin-bottom: 15px; }
-.controls-bar { display: flex; gap: 20px; font-size: 13px; color: #475569; margin-bottom: 10px; }
 
 .object-list { display: flex; flex-direction: column; gap: 10px; margin-top: 15px; }
 .object-item { display: flex; align-items: center; padding: 12px; background: #f8fafc; border-radius: 8px; border: 1px solid #f1f5f9; }
 .obj-indicator { width: 8px; height: 8px; border-radius: 50%; margin-right: 12px; }
 .obj-indicator.green { background: #10b981; }
+.obj-indicator.gray { background: #94a3b8; }
 
 .obj-info { flex: 1; }
 .obj-info strong { display: block; font-size: 14px; color: #1e293b; margin: 0; }
@@ -50,6 +144,7 @@ div[data-testid="stStatusWidget"] {display: none;}
 .obj-status { text-align: right; }
 .status-pill { font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 12px; display: inline-block; margin-bottom: 4px; }
 .status-pill.green { background: #d1fae5; color: #065f46; }
+.status-pill.gray { background: #f1f5f9; color: black; }
 .obj-status small { display: block; font-size: 11px; color: #64748b; margin: 0; }
 
 .panel-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 15px; }
@@ -73,19 +168,27 @@ div[data-baseweb="select"] > div {
 div[data-baseweb="select"] span {
     font-size: 20px !important;
 }
+
+div[data-testid="stCheckbox"] label p {
+    color: black !important;
+    font-size: 14px !important;
+    font-weight: 500 !important;
+}
 </style>
 """, unsafe_allow_html=True)
 
-st.markdown("""
+d = st.session_state.data
+
+st.markdown(f"""
 <div class="topbar">
     <div class="logo-area">
         <h1>Pose Studio</h1>
         <p>PDE3802 - Learning assistant object tracker</p>
     </div>
     <div class="status-badges">
-        <span class="badge badge-green">Camera - USB 640x480</span>
-        <span class="badge badge-green">Calibrated - 0.31 px</span>
-        <span class="badge badge-green">ROS - running</span>
+        <span class="badge badge-{d['camera_color']}">{d['camera_status']}</span>
+        <span class="badge badge-{d['calib_color']}">{d['calib_status']}</span>
+        <span class="badge badge-{d['ros_color']}">{d['ros_status']}</span>
     </div>
 </div>
 """, unsafe_allow_html=True)
@@ -135,87 +238,52 @@ with col_left:
     st.selectbox("Camera Source", ["USB camera (/dev/video0)"], label_visibility="collapsed")
 
 with col_center:
-    st.markdown("""
+    st.markdown(f"""
     <div class="panel-header">
         <h2>Live view</h2>
-        <span class="fps" id="fps-display">640x480 - 12 fps</span>
+        <span class="fps">{d['camera_res']} - {d['fps']}</span>
     </div>
-    <div class="video-box"></div>
-    <div class="controls-bar">
-        <label><input type="checkbox" checked> Keypoints</label>
-        <label><input type="checkbox" checked> Axes</label>
-        <label><input type="checkbox" checked> Labels</label>
-    </div>
+    <div class="video-box" id="video-feed"></div>
     """, unsafe_allow_html=True)
+    
+    c1, c2, c3 = st.columns(3)
+    with c1:
+        st.checkbox("Keypoints", value=True)
+    with c2:
+        st.checkbox("Axes", value=True)
+    with c3:
+        st.checkbox("Labels", value=True)
 
 with col_right:
-    st.markdown("""
+    st.markdown(f"""
     <div class="panel-header">
         <h2>Objects</h2>
-        <span class="count">5 of 5 tracked</span>
+        <span class="count">{sum(1 for o in d['objects'].values() if o['status'] == 'Tracking')} of 5 tracked</span>
     </div>
     <div class="object-list">
-        <div class="object-item">
-            <div class="obj-indicator green"></div>
-            <div class="obj-info">
-                <strong>Notebook</strong>
-                <small>ArUco id 0</small>
-            </div>
-            <div class="obj-status">
-                <span class="status-pill green">Tracking</span>
-                <small>0.00 m</small>
-            </div>
-        </div>
-        <div class="object-item">
-            <div class="obj-indicator green"></div>
-            <div class="obj-info">
-                <strong>Storage box</strong>
-                <small>ArUco id 1</small>
-            </div>
-            <div class="obj-status">
-                <span class="status-pill green">Tracking</span>
-                <small>0.00 m</small>
-            </div>
-        </div>
-        <div class="object-item">
-            <div class="obj-indicator green"></div>
-            <div class="obj-info">
-                <strong>Calculator</strong>
-                <small>Keypoints</small>
-            </div>
-            <div class="obj-status">
-                <span class="status-pill green">Tracking</span>
-                <small>0.00 m</small>
-            </div>
-        </div>
-        <div class="object-item">
-            <div class="obj-indicator green"></div>
-            <div class="obj-info">
-                <strong>Mug</strong>
-                <small>Keypoints</small>
-            </div>
-            <div class="obj-status">
-                <span class="status-pill green">Tracking</span>
-                <small>0.00 m</small>
-            </div>
-        </div>
-        <div class="object-item">
-            <div class="obj-indicator green"></div>
-            <div class="obj-info">
-                <strong>Stapler</strong>
-                <small>Keypoints</small>
-            </div>
-            <div class="obj-status">
-                <span class="status-pill green">Tracking</span>
-                <small>0.00 m</small>
-            </div>
-        </div>
-    </div>
     """, unsafe_allow_html=True)
 
-st.markdown("""
+    for name, obj in d["objects"].items():
+        st.markdown(f"""
+        <div class="object-item">
+            <div class="obj-indicator {obj['color']}"></div>
+            <div class="obj-info">
+                <strong>{name}</strong>
+                <small>{obj['id']}</small>
+            </div>
+            <div class="obj-status">
+                <span class="status-pill {obj['color']}">{obj['status']}</span>
+                <small>{obj['dist']}</small>
+            </div>
+        </div>
+        """, unsafe_allow_html=True)
+
+    st.markdown("</div>", unsafe_allow_html=True)
+
+log_html = "<br>".join(d["logs"])
+st.markdown(f"""
 <div class="activity-log">
     <div class="log-title">ACTIVITY</div>
-    <div class="log-content"></div>
+    <div class="log-content">{log_html}</div>
 </div>
 """, unsafe_allow_html=True)
