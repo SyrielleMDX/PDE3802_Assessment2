@@ -102,3 +102,37 @@ def solve_marker_pose(corners, marker_length, K, dist):
     if not ok:
         return None
     return rvec, tvec, reprojection_error(obj, img, rvec, tvec, K, dist)
+
+
+def solve_keypoint_pose(model_pts, image_pts, kpt_conf, K, dist,
+                        min_conf=0.5, min_points=4):
+    """Pose of an object from detected 2D keypoints and its 3D keypoint model.
+
+    model_pts : (N,3) 3D keypoints in the object frame, metres, SAME order as labelled.
+    image_pts : (N,2) detected keypoints in pixels.
+    kpt_conf  : (N,) confidence per keypoint, or None.
+    Returns (rvec, tvec, reproj_err_px, n_used) or None.
+    """
+    model_pts = np.asarray(model_pts, dtype=np.float64).reshape(-1, 3)
+    image_pts = np.asarray(image_pts, dtype=np.float64).reshape(-1, 2)
+    n = min(len(model_pts), len(image_pts))
+    model_pts, image_pts = model_pts[:n], image_pts[:n]
+
+    keep = np.ones(n, dtype=bool)
+    if kpt_conf is not None:
+        keep &= np.asarray(kpt_conf).reshape(-1)[:n] >= min_conf
+    keep &= (image_pts[:, 0] > 0) | (image_pts[:, 1] > 0)   # (0,0) = not detected
+    if keep.sum() < min_points:
+        return None
+
+    obj, img = model_pts[keep], image_pts[keep]
+    # SQPNP works for planar and non-planar point sets with >= 3 points.
+    ok, rvec, tvec = cv2.solvePnP(obj, img, K, dist, flags=cv2.SOLVEPNP_SQPNP)
+    if not ok:
+        return None
+    # Polish the result with Levenberg-Marquardt refinement.
+    rvec, tvec = cv2.solvePnPRefineLM(obj, img, K, dist, rvec, tvec)
+    if tvec[2, 0] <= 0:      # object behind the camera: impossible, reject
+        return None
+    return rvec, tvec, reprojection_error(obj, img, rvec, tvec, K, dist), int(keep.sum())
+
