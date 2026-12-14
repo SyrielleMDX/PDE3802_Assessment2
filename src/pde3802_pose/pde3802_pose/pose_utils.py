@@ -72,3 +72,33 @@ def rvec_to_euler_deg(rvec):
         pitch = np.arctan2(-R[2, 0], sy)
         yaw = 0.0
     return np.degrees([roll, pitch, yaw])
+
+
+# pose estimation
+def aruco_object_points(marker_length):
+    """3D corners of a square marker, centred on the marker, z = 0.
+
+    Order matches the ArUco detector: top-left, top-right, bottom-right,
+    bottom-left. This is the order SOLVEPNP_IPPE_SQUARE expects.
+    """
+    h = marker_length / 2.0
+    return np.array([[-h,  h, 0.0],
+                     [ h,  h, 0.0],
+                     [ h, -h, 0.0],
+                     [-h, -h, 0.0]], dtype=np.float64)
+
+
+def reprojection_error(object_pts, image_pts, rvec, tvec, K, dist):
+    """Mean distance in pixels between detected and re-projected points."""
+    proj, _ = cv2.projectPoints(object_pts, rvec, tvec, K, dist)
+    return float(np.mean(np.linalg.norm(proj.reshape(-1, 2) - image_pts.reshape(-1, 2), axis=1)))
+
+
+def solve_marker_pose(corners, marker_length, K, dist):
+    """Pose of one ArUco marker. corners: (1,4,2) or (4,2) array from the detector."""
+    obj = aruco_object_points(marker_length)
+    img = np.asarray(corners, dtype=np.float64).reshape(4, 2)
+    ok, rvec, tvec = cv2.solvePnP(obj, img, K, dist, flags=cv2.SOLVEPNP_IPPE_SQUARE)
+    if not ok:
+        return None
+    return rvec, tvec, reprojection_error(obj, img, rvec, tvec, K, dist)
