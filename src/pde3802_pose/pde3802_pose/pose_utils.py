@@ -52,3 +52,23 @@ def rotation_matrix_to_quaternion(R):
         q = -q
     return q
 
+
+def rvec_to_quaternion(rvec):
+    """OpenCV rotation vector (Rodrigues) -> quaternion (x, y, z, w)."""
+    R, _ = cv2.Rodrigues(np.asarray(rvec, dtype=np.float64).reshape(3, 1))
+    return rotation_matrix_to_quaternion(R)
+
+
+def rvec_to_euler_deg(rvec):
+    """Rotation vector -> (roll, pitch, yaw) in degrees, for printing only."""
+    R, _ = cv2.Rodrigues(np.asarray(rvec, dtype=np.float64).reshape(3, 1))
+    sy = np.hypot(R[0, 0], R[1, 0])
+    if sy > 1e-6:
+        roll = np.arctan2(R[2, 1], R[2, 2])
+        pitch = np.arctan2(-R[2, 0], sy)
+        yaw = np.arctan2(R[1, 0], R[0, 0])
+    else:                 # gimbal lock
+        roll = np.arctan2(-R[1, 2], R[1, 1])
+        pitch = np.arctan2(-R[2, 0], sy)
+        yaw = 0.0
+    return np.degrees([roll, pitch, yaw])
