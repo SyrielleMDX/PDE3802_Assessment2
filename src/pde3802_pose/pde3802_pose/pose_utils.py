@@ -136,3 +136,45 @@ def solve_keypoint_pose(model_pts, image_pts, kpt_conf, K, dist,
         return None
     return rvec, tvec, reprojection_error(obj, img, rvec, tvec, K, dist), int(keep.sum())
 
+
+# smoothing
+class PoseSmoother:
+    """Exponential moving average on position, normalised lerp on rotation.
+
+    alpha = 1.0 means no smoothing; 0.3-0.5 removes most jitter.
+    """
+
+    def __init__(self, alpha=0.5):
+        self.alpha = alpha
+        self.t = None
+        self.q = None
+
+    def update(self, t, q):
+        t = np.asarray(t, dtype=np.float64).reshape(3)
+        q = np.asarray(q, dtype=np.float64).reshape(4)
+        if self.t is None:
+            self.t, self.q = t, q
+        else:
+            if np.dot(self.q, q) < 0:   # take the short way round
+                q = -q
+            self.t = self.alpha * t + (1 - self.alpha) * self.t
+            self.q = self.alpha * q + (1 - self.alpha) * self.q
+            self.q /= np.linalg.norm(self.q)
+        return self.t.copy(), self.q.copy()
+
+
+# images without cv_bridge
+def fill_image_msg(msg, frame_bgr):
+    """Copy an OpenCV BGR image into a sensor_msgs/Image message.
+
+    We avoid cv_bridge on purpose: it is compiled against a specific NumPy
+    version and breaks easily when pip packages (e.g. ultralytics) are added.
+    """
+    h, w = frame_bgr.shape[:2]
+    msg.height = h
+    msg.width = w
+    msg.encoding = 'bgr8'
+    msg.is_bigendian = 0
+    msg.step = w * 3
+    msg.data = array.array('B', np.ascontiguousarray(frame_bgr).tobytes())
+    return msg
