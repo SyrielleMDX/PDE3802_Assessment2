@@ -10,8 +10,8 @@ camera:
 
 aruco:
   enabled: true
-  dictionary: DICT_5X5_100
-  marker_length_m: 0.077             # black square length of printed marker
+  dictionary: DICT_4X4_50
+  marker_length_m: 0.074             # black square length of printed marker
   markers:                           # marker id : TF frame name 
     0: tagged_notebook
     1: tagged_clipboard
@@ -26,6 +26,7 @@ keypoint_model:
   objects:
     calculator:
       frame: calculator
+      edges: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [0, 5]]
       points:
         - [0.000, 0.000, 0.000]
         - [0.061, 0.000, 0.000]
@@ -35,6 +36,7 @@ keypoint_model:
         - [-0.007, -0.050, 0.000]
     mug:
       frame: mug
+      edges: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5]]
       points:
         - [0.000, 0.000, 0.000]
         - [0.080, 0.000, 0.000]
@@ -44,6 +46,7 @@ keypoint_model:
         - [0.038, -0.020, -0.028]
     stapler:
       frame: stapler
+      edges: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5]]
       points:
         - [0.000, 0.000, 0.000]
         - [0.048, -0.0155, -0.005]
