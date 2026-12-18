@@ -144,6 +144,7 @@ The Raspberry Pi deployment uses a Docker container to provide the ROS 2 environ
 On the development computer, clone the repository:
 
 ```bash
+
 git clone https://github.com/SyrielleMDX/PDE3802_Assessment2.git
 cd PDE3802_Assessment2
 ```
@@ -282,12 +283,12 @@ Run this command from the repository root, or adjust the path if the interface i
 
 The system should detect the five configured objects:
 
-| Object                        | Estimation method | Expected result                                                                            | Example in Pose Studio                            |
-| ----------------------------- | ----------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------- |
-| Tagged notebook and clipboard | ArUco             | Marker detection and 3D pose estimation.                                                   | ![Tagged notebook](assets/notebook_clipboard.png) |
-| Calculator                    | Markerless        | Six keypoints detected and a 3D pose estimated when the pose passes the acceptance checks. | ![Calculator](assets/calculator.png)              |
-| Mug                           | Markerless        | Six keypoints detected and a 3D pose estimated when the pose passes the acceptance checks. | ![Mug](assets/mug.png)                            |
-| Stapler                       | Markerless        | Six keypoints detected and a 3D pose estimated when the pose passes the acceptance checks. | ![Stapler](assets/stapler.png)                    |
+| Object                        | Estimation method | Expected result                                                                            | Example in Pose Studio                                          |
+| ----------------------------- | ----------------- | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------- |
+| Tagged notebook and clipboard | ArUco             | Marker detection and 3D pose estimation.                                                   | ![Tagged notebook and clipboard](assets/notebook_clipboard.png) |
+| Calculator                    | Markerless        | Six keypoints detected and a 3D pose estimated when the pose passes the acceptance checks. | ![Calculator](assets/calculator.png)                            |
+| Mug                           | Markerless        | Six keypoints detected and a 3D pose estimated when the pose passes the acceptance checks. | ![Mug](assets/mug.png)                                          |
+| Stapler                       | Markerless        | Six keypoints detected and a 3D pose estimated when the pose passes the acceptance checks. | ![Stapler](assets/stapler.png)                                  |
 
 The markerless objects require sufficiently confident keypoints and a successful PnP solution. A detection does not guarantee that a valid pose will be published for every frame.
 
@@ -334,6 +335,14 @@ Replace `tagged_notebook` with another published object frame when needed.
 RViz should display the configured camera view and available TF frames. The coordinate axes indicate the estimated orientation of each object, while the transform translation represents its estimated position relative to the parent frame.
 
 The camera's optical frame follows the optical coordinate convention: X points to the right of the image, Y points down the image, and Z points forward from the camera.
+
+| Calculator                                        | Mug                                 | Stapler                                     |
+| ------------------------------------------------- | ----------------------------------- | ------------------------------------------- |
+| ![Calculator in RViz](assets\calculator_RViz.jpg) | ![Mug in RViz](assets\mug_RViz.jpg) | ![Stapler in RViz](assets\stapler_RViz.jpg) |
+
+| Tagged Objects                                            | Stapler and Tagged Notebook                                              |
+| --------------------------------------------------------- | ------------------------------------------------------------------------ |
+| ![Tagged Objects in RViz](assets\tagged_objects_RViz.jpg) | ![Stapler and Tagged Notebook in RViz](assets\stapler_notebook_RViz.jpg) |
 
 ### 6.5 Pose Studio
 
