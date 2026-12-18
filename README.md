@@ -449,7 +449,7 @@ Retry the launch command. Display access should be restricted to the required lo
 **Joint Contribution**
 
 * Camera calibration
-* Pi camera image capturesqwxz
+* Pi camera image captures
 * Dataset collection and preparation
 * Image annotation using Roboflow
 * System testing
