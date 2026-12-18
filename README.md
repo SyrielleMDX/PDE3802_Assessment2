@@ -338,11 +338,11 @@ The camera's optical frame follows the optical coordinate convention: X points t
 
 | Calculator                                        | Mug                                 | Stapler                                     |
 | ------------------------------------------------- | ----------------------------------- | ------------------------------------------- |
-| ![Calculator in RViz](assets\calculator_RViz.jpg) | ![Mug in RViz](assets\mug_RViz.jpg) | ![Stapler in RViz](assets\stapler_RViz.jpg) |
+| ![Calculator in RViz](assets/calculator_RViz.jpg) | ![Mug in RViz](assets/mug_RViz.jpg) | ![Stapler in RViz](assets/stapler_RViz.jpg) |
 
 | Tagged Objects                                            | Stapler and Tagged Notebook                                              |
 | --------------------------------------------------------- | ------------------------------------------------------------------------ |
-| ![Tagged Objects in RViz](assets\tagged_objects_RViz.jpg) | ![Stapler and Tagged Notebook in RViz](assets\stapler_notebook_RViz.jpg) |
+| ![Tagged Objects in RViz](assets/tagged_objects_RViz.jpg) | ![Stapler and Tagged Notebook in RViz](assets/stapler_notebook_RViz.jpg) |
 
 ### 6.5 Pose Studio
 
