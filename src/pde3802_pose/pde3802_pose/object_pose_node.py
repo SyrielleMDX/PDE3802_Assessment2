@@ -32,7 +32,6 @@ class ObjectPoseNode(Node):
     def __init__(self):
         super().__init__('object_pose_node')
 
-        # ROS parameters (change with --ros-args -p name:=value) 
         self.declare_parameter('config_file', DEFAULT_CONFIG)
         self.declare_parameter('publish_image', True)
         self.declare_parameter('image_scale', 0.5)   # shrink the debug image to save CPU
@@ -81,7 +80,9 @@ class ObjectPoseNode(Node):
             for cls_name, obj in kp['objects'].items():
                 self.kp_objects[str(cls_name)] = {
                     'frame': str(obj.get('frame', cls_name)),
-                    'points': np.array(obj['points'], dtype=np.float64)}
+                    'points': np.array(obj['points'], dtype=np.float64),
+                    'edges': obj.get('edges', [])
+                }
             self.get_logger().info(f'Keypoint model loaded: {kp["path"]}')
 
         # outputs
@@ -124,35 +125,118 @@ class ObjectPoseNode(Node):
             found.append((name, rvec, tvec, err))
         return found
 
+
+
     def detect_keypoints(self, frame):
         found = []
-        r = self.model.predict(frame, imgsz=self.kp_imgsz, conf=self.kp_conf, verbose=False)[0]
+
+        r = self.model.predict(
+            frame,
+            imgsz=self.kp_imgsz,
+            conf=self.kp_conf,
+            verbose=False
+        )[0]
+
         if r.keypoints is None or r.boxes is None or len(r.boxes) == 0:
             return found
-        xy = r.keypoints.xy.cpu().numpy()                         # (n, K, 2)
+
+        xy = r.keypoints.xy.cpu().numpy()
         kc = None if r.keypoints.conf is None else r.keypoints.conf.cpu().numpy()
         cls = r.boxes.cls.cpu().numpy().astype(int)
         conf = r.boxes.conf.cpu().numpy()
+        boxes = r.boxes.xyxy.cpu().numpy()
 
-        best = {}                       # keep only the most confident detection per class
+        # Keep the most confident detection for each class
+        best = {}
         for i in range(len(cls)):
             name = r.names[int(cls[i])]
-            if name in self.kp_objects and (name not in best or conf[i] > conf[best[name]]):
+            if name in self.kp_objects and (
+                name not in best or conf[i] > conf[best[name]]
+            ):
                 best[name] = i
 
         for name, i in best.items():
             obj = self.kp_objects[name]
-            for (u, v) in xy[i]:
-                cv2.circle(frame, (int(u), int(v)), 4, (0, 255, 255), -1)
-            res = pu.solve_keypoint_pose(obj['points'], xy[i], None if kc is None else kc[i],
-                                         self.K, self.dist, min_conf=self.kpt_min_conf)
+            points = xy[i]
+            colour = (0, 255, 0)
+
+            # Draw bounding box and class label
+            x1, y1, x2, y2 = boxes[i].astype(int)
+            cv2.rectangle(frame, (x1, y1), (x2, y2), colour, 2)
+            cv2.putText(
+                frame,
+                f'{name} {conf[i]:.2f}',
+                (x1, max(y1 - 8, 20)),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.55,
+                colour,
+                2
+            )
+
+            # Draw edges between visible, confident keypoints
+            for start, end in obj['edges']:
+                if start >= len(points) or end >= len(points):
+                    continue
+
+                p1, p2 = points[start], points[end]
+
+                if ((p1[0] <= 0 and p1[1] <= 0) or
+                        (p2[0] <= 0 and p2[1] <= 0)):
+                    continue
+
+                if kc is not None and (
+                    kc[i][start] < self.kpt_min_conf or
+                    kc[i][end] < self.kpt_min_conf
+                ):
+                    continue
+
+                cv2.line(
+                    frame,
+                    tuple(p1.astype(int)),
+                    tuple(p2.astype(int)),
+                    (255, 0, 0),
+                    2
+                )
+
+            # Draw keypoints
+            for j, (u, v) in enumerate(points):
+                if u <= 0 and v <= 0:
+                    continue
+
+                if kc is not None and kc[i][j] < self.kpt_min_conf:
+                    continue
+
+                cv2.circle(
+                    frame,
+                    (int(u), int(v)),
+                    4,
+                    (0, 255, 255),
+                    -1
+                )
+
+            # Estimate the 3D pose using the original logic
+            res = pu.solve_keypoint_pose(
+                obj['points'],
+                points,
+                None if kc is None else kc[i],
+                self.K,
+                self.dist,
+                min_conf=self.kpt_min_conf
+            )
+
             if res is None:
                 continue
+
             rvec, tvec, err, n_used = res
-            if err > self.max_reproj:   # pose does not explain the keypoints: reject it
+
+            if err > self.max_reproj:
                 continue
+
             found.append((obj['frame'], rvec, tvec, err))
+
         return found
+
+
 
     def tick(self):
         ok, frame = self.cap.read()
